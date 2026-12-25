@@ -1,0 +1,398 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User account profile, optional wellness profile setup, and preferences isolated per user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 100 },
+        "email": { "type": "string", "maxLength": 200 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "language": { "type": "string", "enum": ["ar", "en"] },
+        "theme": { "type": "string", "enum": ["light", "dark"] },
+        "privacyShareUsage": { "type": "boolean" },
+        "consentSaveImages": { "type": "boolean" },
+        "notifySystem": { "type": "boolean" },
+        "notifyUpdates": { "type": "boolean" },
+        "notifySupport": { "type": "boolean" },
+        "notifyAccount": { "type": "boolean" },
+        "profileCompleted": { "type": "boolean" },
+        "age": { "type": "number" },
+        "heightCm": { "type": "number" },
+        "weightKg": { "type": "number" },
+        "gender": { "type": "string", "maxLength": 30 },
+        "activityLevel": { "type": "string", "maxLength": 40 },
+        "generalGoal": { "type": "string", "maxLength": 60 },
+        "accountStatus": { "type": "string", "enum": ["active", "disabled"] },
+        "subscriptionPlan": { "type": "string", "enum": ["free", "pro"] },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["uid", "displayName", "email", "language", "theme", "accountStatus", "subscriptionPlan"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Administrator registry and permission assignments.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 200 },
+        "displayName": { "type": "string", "maxLength": 100 },
+        "isPrimary": { "type": "boolean" },
+        "permissions": { "type": "array" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["uid", "email", "isPrimary", "permissions"]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "Publicly readable star rating and review written by verified users.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "userName": { "type": "string", "maxLength": 100 },
+        "rating": { "type": "number" },
+        "title": { "type": "string", "maxLength": 140 },
+        "comment": { "type": "string", "maxLength": 1500 },
+        "published": { "type": "boolean" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["userId", "userName", "rating", "title", "comment", "published"]
+    },
+    "Issue": {
+      "title": "Issue",
+      "description": "Private problem report visible only to its author and authorized admins.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "userEmail": { "type": "string", "maxLength": 200 },
+        "userName": { "type": "string", "maxLength": 100 },
+        "title": { "type": "string", "maxLength": 180 },
+        "category": { "type": "string", "enum": ["bug", "ai_accuracy", "ui", "account", "performance", "other"] },
+        "severity": { "type": "string", "enum": ["low", "medium", "high", "critical"] },
+        "description": { "type": "string", "maxLength": 2500 },
+        "status": { "type": "string", "enum": ["open", "in_progress", "resolved", "closed"] },
+        "adminNote": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["userId", "userEmail", "userName", "title", "category", "severity", "description", "status"]
+    },
+    "Correction": {
+      "title": "Correction",
+      "description": "User-submitted AI food analysis correction awaiting admin review.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "originalName": { "type": "string", "maxLength": 160 },
+        "correctedName": { "type": "string", "maxLength": 160 },
+        "correctedWeightG": { "type": "number" },
+        "cookingMethod": { "type": "string", "maxLength": 60 },
+        "reason": { "type": "string", "maxLength": 600 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["userId", "originalName", "correctedName", "correctedWeightG", "status"]
+    },
+    "CommunityPost": {
+      "title": "CommunityPost",
+      "description": "Public nutrition community post (tip, meal, recipe, or question).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "userName": { "type": "string", "maxLength": 100 },
+        "category": { "type": "string", "enum": ["tip", "meal", "recipe", "question"] },
+        "title": { "type": "string", "maxLength": 160 },
+        "body": { "type": "string", "maxLength": 2000 },
+        "likesCount": { "type": "number" },
+        "published": { "type": "boolean" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["userId", "userName", "category", "title", "body", "likesCount", "published"]
+    },
+    "FoodCategory": {
+      "title": "FoodCategory",
+      "description": "Food database category taxonomy.",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "maxLength": 60, "pattern": "^[a-z0-9_\\-]+$" },
+        "nameAr": { "type": "string", "maxLength": 80 },
+        "nameEn": { "type": "string", "maxLength": 80 },
+        "sortOrder": { "type": "number" }
+      },
+      "required": ["slug", "nameAr", "nameEn", "sortOrder"]
+    },
+    "FoodItem": {
+      "title": "FoodItem",
+      "description": "Nutritional database item per 100g.",
+      "type": "object",
+      "properties": {
+        "nameAr": { "type": "string", "maxLength": 140 },
+        "nameEn": { "type": "string", "maxLength": 140 },
+        "category": { "type": "string", "maxLength": 60 },
+        "descriptionAr": { "type": "string", "maxLength": 500 },
+        "descriptionEn": { "type": "string", "maxLength": 500 },
+        "barcode": { "type": "string", "maxLength": 64 },
+        "servingSizeG": { "type": "number" },
+        "caloriesPer100g": { "type": "number" },
+        "proteinPer100g": { "type": "number" },
+        "carbsPer100g": { "type": "number" },
+        "fatPer100g": { "type": "number" },
+        "fiberPer100g": { "type": "number" },
+        "sugarPer100g": { "type": "number" },
+        "sodiumMgPer100g": { "type": "number" },
+        "source": { "type": "string", "maxLength": 160 },
+        "published": { "type": "boolean" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["nameAr", "nameEn", "category", "caloriesPer100g", "proteinPer100g", "carbsPer100g", "fatPer100g", "source", "published"]
+    },
+    "Meal": {
+      "title": "Meal",
+      "description": "Saved user meal with calculated macro and micro nutrition.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 160 },
+        "description": { "type": "string", "maxLength": 600 },
+        "category": { "type": "string", "maxLength": 60 },
+        "mealType": { "type": "string", "maxLength": 20 },
+        "mealDate": { "type": "string", "maxLength": 10 },
+        "mealTime": { "type": "string", "maxLength": 8 },
+        "sourceType": { "type": "string", "enum": ["photo", "description", "weight", "manual", "barcode", "label", "recipe"] },
+        "confidenceLevel": { "type": "string", "enum": ["high", "medium", "low", "manual"] },
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "totalWeightG": { "type": "number" },
+        "calories": { "type": "number" },
+        "protein": { "type": "number" },
+        "carbs": { "type": "number" },
+        "fat": { "type": "number" },
+        "fiber": { "type": "number" },
+        "sugar": { "type": "number" },
+        "sodiumMg": { "type": "number" },
+        "ingredients": { "type": "array" },
+        "isFavorite": { "type": "boolean" },
+        "notes": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["userId", "name", "category", "mealDate", "totalWeightG", "calories", "protein", "carbs", "fat"]
+    },
+    "ScanHistory": {
+      "title": "ScanHistory",
+      "description": "History of user AI food, barcode, and label scans.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "mode": { "type": "string", "enum": ["photo", "description", "weight", "barcode", "label"] },
+        "name": { "type": "string", "maxLength": 160 },
+        "calories": { "type": "number" },
+        "protein": { "type": "number" },
+        "carbs": { "type": "number" },
+        "fat": { "type": "number" },
+        "weightG": { "type": "number" },
+        "confidenceLevel": { "type": "string", "maxLength": 20 },
+        "barcode": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["userId", "mode", "name", "calories"]
+    },
+    "Favorite": {
+      "title": "Favorite",
+      "description": "User favorite meal, food, or recipe reference.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "refType": { "type": "string", "enum": ["meal", "food", "recipe"] },
+        "refId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 160 },
+        "calories": { "type": "number" },
+        "protein": { "type": "number" },
+        "carbs": { "type": "number" },
+        "fat": { "type": "number" },
+        "weightG": { "type": "number" },
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["userId", "refType", "refId", "name", "calories"]
+    },
+    "Recipe": {
+      "title": "Recipe",
+      "description": "Published curated recipe with adjustable serving calculations.",
+      "type": "object",
+      "properties": {
+        "titleAr": { "type": "string", "maxLength": 140 },
+        "titleEn": { "type": "string", "maxLength": 140 },
+        "category": { "type": "string", "maxLength": 60 },
+        "descriptionAr": { "type": "string", "maxLength": 500 },
+        "descriptionEn": { "type": "string", "maxLength": 500 },
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "servings": { "type": "number" },
+        "prepMinutes": { "type": "number" },
+        "ingredients": { "type": "array" },
+        "stepsAr": { "type": "array" },
+        "stepsEn": { "type": "array" },
+        "published": { "type": "boolean" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["titleAr", "titleEn", "category", "servings", "prepMinutes", "published"]
+    },
+    "UserRecipe": {
+      "title": "UserRecipe",
+      "description": "Private user-created custom recipe.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 140 },
+        "category": { "type": "string", "maxLength": 60 },
+        "notes": { "type": "string", "maxLength": 800 },
+        "servings": { "type": "number" },
+        "prepMinutes": { "type": "number" },
+        "ingredients": { "type": "array" },
+        "caloriesPerServing": { "type": "number" },
+        "proteinPerServing": { "type": "number" },
+        "carbsPerServing": { "type": "number" },
+        "fatPerServing": { "type": "number" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["userId", "title", "servings", "prepMinutes", "ingredients"]
+    },
+    "NotificationItem": {
+      "title": "NotificationItem",
+      "description": "System, update, support, or account notifications.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "type": { "type": "string", "enum": ["system", "update", "support", "account"] },
+        "titleAr": { "type": "string", "maxLength": 140 },
+        "titleEn": { "type": "string", "maxLength": 140 },
+        "bodyAr": { "type": "string", "maxLength": 600 },
+        "bodyEn": { "type": "string", "maxLength": 600 },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["userId", "type", "titleAr", "titleEn", "bodyAr", "bodyEn", "read"]
+    },
+    "SupportTicket": {
+      "title": "SupportTicket",
+      "description": "User support ticket with conversation subcollection.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "userEmail": { "type": "string", "maxLength": 200 },
+        "userName": { "type": "string", "maxLength": 100 },
+        "subject": { "type": "string", "maxLength": 180 },
+        "category": { "type": "string", "maxLength": 60 },
+        "message": { "type": "string", "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["open", "in_progress", "resolved", "closed"] },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["userId", "subject", "message", "status"]
+    },
+    "SupportMessage": {
+      "title": "SupportMessage",
+      "description": "Reply message inside a support ticket.",
+      "type": "object",
+      "properties": {
+        "senderId": { "type": "string", "maxLength": 128 },
+        "senderRole": { "type": "string", "enum": ["user", "admin"] },
+        "senderName": { "type": "string", "maxLength": 100 },
+        "text": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["senderId", "senderRole", "text"]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Immutable admin audit log entry.",
+      "type": "object",
+      "properties": {
+        "adminId": { "type": "string", "maxLength": 128 },
+        "adminEmail": { "type": "string", "maxLength": 200 },
+        "action": { "type": "string", "maxLength": 120 },
+        "targetType": { "type": "string", "maxLength": 80 },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "details": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["adminId", "adminEmail", "action", "targetType"]
+    },
+    "AppSetting": {
+      "title": "AppSetting",
+      "description": "Public or admin-only app settings including announcement and maintenance mode.",
+      "type": "object",
+      "properties": {
+        "appName": { "type": "string", "maxLength": 80 },
+        "taglineAr": { "type": "string", "maxLength": 180 },
+        "taglineEn": { "type": "string", "maxLength": 180 },
+        "defaultLang": { "type": "string", "enum": ["ar", "en"] },
+        "bannerAr": { "type": "string", "maxLength": 300 },
+        "bannerEn": { "type": "string", "maxLength": 300 },
+        "bannerEnabled": { "type": "boolean" },
+        "announcementEnabled": { "type": "boolean" },
+        "maintenanceMode": { "type": "boolean" },
+        "heroNoteAr": { "type": "string", "maxLength": 400 },
+        "heroNoteEn": { "type": "string", "maxLength": 400 },
+        "aiModel": { "type": "string", "maxLength": 80 },
+        "aiDailyLimit": { "type": "number" },
+        "aiInstruction": { "type": "string", "maxLength": 1500 },
+        "updatedAt": { "type": "string" }
+      }
+    },
+    "FaqItem": {
+      "title": "FaqItem",
+      "description": "Frequently asked questions managed by admins.",
+      "type": "object",
+      "properties": {
+        "questionAr": { "type": "string", "maxLength": 300 },
+        "questionEn": { "type": "string", "maxLength": 300 },
+        "answerAr": { "type": "string", "maxLength": 1500 },
+        "answerEn": { "type": "string", "maxLength": 1500 },
+        "category": { "type": "string", "maxLength": 60 },
+        "sortOrder": { "type": "number" },
+        "published": { "type": "boolean" }
+      },
+      "required": ["questionAr", "questionEn", "answerAr", "answerEn", "published"]
+    },
+    "AiUsageLog": {
+      "title": "AiUsageLog",
+      "description": "Telemetry metadata for AI food analyses.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "feature": { "type": "string", "maxLength": 60 },
+        "model": { "type": "string", "maxLength": 80 },
+        "success": { "type": "boolean" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["userId", "feature", "model", "success"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": { "$ref": "UserProfile" }, "description": "Private user profiles and preferences." },
+    "/admins/{adminId}": { "schema": { "$ref": "AdminRecord" }, "description": "Authorized admin accounts and permissions." },
+    "/reviews/{reviewId}": { "schema": { "$ref": "Review" }, "description": "Publicly visible star ratings and reviews." },
+    "/issues/{issueId}": { "schema": { "$ref": "Issue" }, "description": "Private issue reports visible to author and admins." },
+    "/corrections/{correctionId}": { "schema": { "$ref": "Correction" }, "description": "User AI analysis corrections pending admin review." },
+    "/community_posts/{postId}": { "schema": { "$ref": "CommunityPost" }, "description": "Public community nutrition posts." },
+    "/food_categories/{categoryId}": { "schema": { "$ref": "FoodCategory" }, "description": "Food database categories." },
+    "/food_items/{foodId}": { "schema": { "$ref": "FoodItem" }, "description": "Nutrition reference food items per 100g." },
+    "/meals/{mealId}": { "schema": { "$ref": "Meal" }, "description": "Saved user meal entries." },
+    "/scan_history/{scanId}": { "schema": { "$ref": "ScanHistory" }, "description": "User scan history log." },
+    "/favorites/{favoriteId}": { "schema": { "$ref": "Favorite" }, "description": "User favorite foods, meals, and recipes." },
+    "/recipes/{recipeId}": { "schema": { "$ref": "Recipe" }, "description": "Published curated recipes." },
+    "/user_recipes/{recipeId}": { "schema": { "$ref": "UserRecipe" }, "description": "Private user custom recipes." },
+    "/notifications/{notificationId}": { "schema": { "$ref": "NotificationItem" }, "description": "Per-user and broadcast notifications." },
+    "/support_tickets/{ticketId}": { "schema": { "$ref": "SupportTicket" }, "description": "User support tickets." },
+    "/support_tickets/{ticketId}/messages/{messageId}": { "schema": { "$ref": "SupportMessage" }, "description": "Messages belonging to a support ticket." },
+    "/activity_logs/{logId}": { "schema": { "$ref": "ActivityLog" }, "description": "Immutable administrative audit logs." },
+    "/app_settings/{settingId}": { "schema": { "$ref": "AppSetting" }, "description": "Public and admin-only app settings." },
+    "/faqs/{faqId}": { "schema": { "$ref": "FaqItem" }, "description": "FAQ entries displayed in the support center." },
+    "/ai_usage_logs/{logId}": { "schema": { "$ref": "AiUsageLog" }, "description": "Metadata records for AI requests and monitoring." }
+  }
+}

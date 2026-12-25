@@ -1,0 +1,6 @@
+{
+  "name": "CALORIE FAST",
+  "description": "Your Food. Your Nutrition. Your Control. Smart AI food analysis, nutritional estimation, meal tracking, recipes, label scanning, reports, and admin management.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

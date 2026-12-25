@@ -1,0 +1,575 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Core Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isPrimaryAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'xafh4468@gmail.com' ||
+        request.auth.token.email == 'eyha4568@gmail.com'
+      );
+    }
+
+    function isAdmin() {
+      return isPrimaryAdmin() || (
+        isVerified() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptionalBool(data, key) {
+      return !(key in data) || (data[key] is bool);
+    }
+
+    function isOptionalNumber(data, key, minVal, maxVal) {
+      return !(key in data) || (data[key] is number && data[key] >= minVal && data[key] <= maxVal);
+    }
+
+    function isValidUrlOrEmpty(val) {
+      return val is string && val.size() <= 500 && (
+        val == '' ||
+        val.matches('^https://.*') ||
+        val.matches('^/src/assets/images/.*')
+      );
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+        data.uid.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        data.language in ['ar', 'en'] &&
+        data.theme in ['light', 'dark'] &&
+        data.accountStatus in ['active', 'disabled'] &&
+        data.subscriptionPlan in ['free', 'pro'] &&
+        isOptionalBool(data, 'privacyShareUsage') &&
+        isOptionalBool(data, 'consentSaveImages') &&
+        isOptionalBool(data, 'notifySystem') &&
+        isOptionalBool(data, 'notifyUpdates') &&
+        isOptionalBool(data, 'notifySupport') &&
+        isOptionalBool(data, 'notifyAccount') &&
+        isOptionalBool(data, 'profileCompleted') &&
+        isOptionalNumber(data, 'age', 10, 120) &&
+        isOptionalNumber(data, 'heightCm', 80, 260) &&
+        isOptionalNumber(data, 'weightKg', 20, 400) &&
+        isOptionalString(data, 'gender', 30) &&
+        isOptionalString(data, 'activityLevel', 40) &&
+        isOptionalString(data, 'generalGoal', 60) &&
+        (!('photoURL' in data) || isValidUrlOrEmpty(data.photoURL));
+    }
+
+    function isValidAdminRecord(data) {
+      return data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+        data.uid.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        data.isPrimary is bool &&
+        data.permissions is list && data.permissions.size() <= 20 &&
+        (data.permissions.size() == 0 || data.permissions[0] is string);
+    }
+
+    function isValidFoodCategory(data) {
+      return data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 60 &&
+        data.slug.matches('^[a-z0-9_\\-]+$') &&
+        data.nameAr is string && data.nameAr.size() >= 1 && data.nameAr.size() <= 80 &&
+        data.nameEn is string && data.nameEn.size() >= 1 && data.nameEn.size() <= 80 &&
+        data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 1000;
+    }
+
+    function isValidFoodItem(data) {
+      return data.nameAr is string && data.nameAr.size() >= 1 && data.nameAr.size() <= 140 &&
+        data.nameEn is string && data.nameEn.size() >= 1 && data.nameEn.size() <= 140 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+        isOptionalString(data, 'descriptionAr', 500) &&
+        isOptionalString(data, 'descriptionEn', 500) &&
+        isOptionalString(data, 'barcode', 64) &&
+        isOptionalNumber(data, 'servingSizeG', 0, 10000) &&
+        data.caloriesPer100g is number && data.caloriesPer100g >= 0 && data.caloriesPer100g <= 1000 &&
+        data.proteinPer100g is number && data.proteinPer100g >= 0 && data.proteinPer100g <= 100 &&
+        data.carbsPer100g is number && data.carbsPer100g >= 0 && data.carbsPer100g <= 100 &&
+        data.fatPer100g is number && data.fatPer100g >= 0 && data.fatPer100g <= 100 &&
+        isOptionalNumber(data, 'fiberPer100g', 0, 100) &&
+        isOptionalNumber(data, 'sugarPer100g', 0, 100) &&
+        isOptionalNumber(data, 'sodiumMgPer100g', 0, 50000) &&
+        data.source is string && data.source.size() >= 1 && data.source.size() <= 160 &&
+        data.published is bool;
+    }
+
+    function isValidMeal(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 160 &&
+        isOptionalString(data, 'description', 600) &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+        isOptionalString(data, 'mealType', 20) &&
+        data.mealDate is string && data.mealDate.size() == 10 && data.mealDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+        isOptionalString(data, 'mealTime', 8) &&
+        data.sourceType in ['photo', 'description', 'weight', 'manual', 'barcode', 'label', 'recipe'] &&
+        data.confidenceLevel in ['high', 'medium', 'low', 'manual'] &&
+        (!('imageUrl' in data) || isValidUrlOrEmpty(data.imageUrl)) &&
+        data.totalWeightG is number && data.totalWeightG >= 0 && data.totalWeightG <= 20000 &&
+        data.calories is number && data.calories >= 0 && data.calories <= 50000 &&
+        data.protein is number && data.protein >= 0 && data.protein <= 5000 &&
+        data.carbs is number && data.carbs >= 0 && data.carbs <= 5000 &&
+        data.fat is number && data.fat >= 0 && data.fat <= 5000 &&
+        isOptionalNumber(data, 'fiber', 0, 1000) &&
+        isOptionalNumber(data, 'sugar', 0, 5000) &&
+        isOptionalNumber(data, 'sodiumMg', 0, 100000) &&
+        data.ingredients is list && data.ingredients.size() <= 30 &&
+        (data.ingredients.size() == 0 || data.ingredients[0] is map) &&
+        isOptionalBool(data, 'isFavorite') &&
+        isOptionalString(data, 'notes', 600);
+    }
+
+    function isValidReview(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 100 &&
+        data.rating is number && data.rating >= 1 && data.rating <= 5 &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
+        data.comment is string && data.comment.size() >= 5 && data.comment.size() <= 1500 &&
+        data.published is bool;
+    }
+
+    function isValidIssue(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.userEmail is string && data.userEmail.size() <= 200 &&
+        data.userName is string && data.userName.size() <= 100 &&
+        data.title is string && data.title.size() >= 3 && data.title.size() <= 180 &&
+        data.category in ['bug', 'ai_accuracy', 'ui', 'account', 'performance', 'other'] &&
+        data.severity in ['low', 'medium', 'high', 'critical'] &&
+        data.description is string && data.description.size() >= 5 && data.description.size() <= 2500 &&
+        data.status in ['open', 'in_progress', 'resolved', 'closed'] &&
+        isOptionalString(data, 'adminNote', 1000);
+    }
+
+    function isValidCorrection(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.originalName is string && data.originalName.size() >= 1 && data.originalName.size() <= 160 &&
+        data.correctedName is string && data.correctedName.size() >= 1 && data.correctedName.size() <= 160 &&
+        data.correctedWeightG is number && data.correctedWeightG >= 1 && data.correctedWeightG <= 10000 &&
+        isOptionalString(data, 'cookingMethod', 60) &&
+        isOptionalString(data, 'reason', 600) &&
+        data.status in ['pending', 'approved', 'rejected'];
+    }
+
+    function isValidCommunityPost(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 100 &&
+        data.category in ['tip', 'meal', 'recipe', 'question'] &&
+        data.title is string && data.title.size() >= 3 && data.title.size() <= 160 &&
+        data.body is string && data.body.size() >= 5 && data.body.size() <= 2000 &&
+        data.likesCount is number && data.likesCount >= 0 &&
+        data.published is bool;
+    }
+
+    function isValidScanHistory(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.mode in ['photo', 'description', 'weight', 'barcode', 'label'] &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 160 &&
+        data.calories is number && data.calories >= 0 && data.calories <= 50000 &&
+        isOptionalNumber(data, 'protein', 0, 5000) &&
+        isOptionalNumber(data, 'carbs', 0, 5000) &&
+        isOptionalNumber(data, 'fat', 0, 5000) &&
+        isOptionalNumber(data, 'weightG', 0, 20000) &&
+        isOptionalString(data, 'confidenceLevel', 20) &&
+        isOptionalString(data, 'barcode', 64);
+    }
+
+    function isValidUserRecipe(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+        isOptionalString(data, 'category', 60) &&
+        isOptionalString(data, 'notes', 800) &&
+        data.servings is number && data.servings >= 1 && data.servings <= 100 &&
+        data.prepMinutes is number && data.prepMinutes >= 1 && data.prepMinutes <= 1440 &&
+        data.ingredients is list && data.ingredients.size() <= 40 &&
+        (data.ingredients.size() == 0 || data.ingredients[0] is map) &&
+        isOptionalNumber(data, 'caloriesPerServing', 0, 20000) &&
+        isOptionalNumber(data, 'proteinPerServing', 0, 2000) &&
+        isOptionalNumber(data, 'carbsPerServing', 0, 2000) &&
+        isOptionalNumber(data, 'fatPerServing', 0, 2000);
+    }
+
+    function isValidFavorite(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.refType in ['meal', 'food', 'recipe'] &&
+        data.refId is string && data.refId.size() >= 1 && data.refId.size() <= 128 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 160 &&
+        data.calories is number && data.calories >= 0 && data.calories <= 50000 &&
+        isOptionalNumber(data, 'protein', 0, 5000) &&
+        isOptionalNumber(data, 'carbs', 0, 5000) &&
+        isOptionalNumber(data, 'fat', 0, 5000) &&
+        isOptionalNumber(data, 'weightG', 0, 20000) &&
+        (!('imageUrl' in data) || isValidUrlOrEmpty(data.imageUrl));
+    }
+
+    function isValidRecipe(data) {
+      return data.titleAr is string && data.titleAr.size() >= 1 && data.titleAr.size() <= 140 &&
+        data.titleEn is string && data.titleEn.size() >= 1 && data.titleEn.size() <= 140 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+        isOptionalString(data, 'descriptionAr', 500) &&
+        isOptionalString(data, 'descriptionEn', 500) &&
+        (!('imageUrl' in data) || isValidUrlOrEmpty(data.imageUrl)) &&
+        data.servings is number && data.servings >= 1 && data.servings <= 100 &&
+        data.prepMinutes is number && data.prepMinutes >= 1 && data.prepMinutes <= 1440 &&
+        data.ingredients is list && data.ingredients.size() <= 40 &&
+        (data.ingredients.size() == 0 || data.ingredients[0] is map) &&
+        data.stepsAr is list && data.stepsAr.size() <= 30 &&
+        (data.stepsAr.size() == 0 || data.stepsAr[0] is string) &&
+        data.stepsEn is list && data.stepsEn.size() <= 30 &&
+        (data.stepsEn.size() == 0 || data.stepsEn[0] is string) &&
+        data.published is bool;
+    }
+
+    function isValidNotification(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.type in ['system', 'update', 'support', 'account'] &&
+        data.titleAr is string && data.titleAr.size() >= 1 && data.titleAr.size() <= 140 &&
+        data.titleEn is string && data.titleEn.size() >= 1 && data.titleEn.size() <= 140 &&
+        data.bodyAr is string && data.bodyAr.size() >= 1 && data.bodyAr.size() <= 600 &&
+        data.bodyEn is string && data.bodyEn.size() >= 1 && data.bodyEn.size() <= 600 &&
+        data.read is bool;
+    }
+
+    function isValidTicket(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.userEmail is string && data.userEmail.size() <= 200 &&
+        data.userName is string && data.userName.size() <= 100 &&
+        data.subject is string && data.subject.size() >= 3 && data.subject.size() <= 180 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+        data.message is string && data.message.size() >= 5 && data.message.size() <= 2000 &&
+        data.status in ['open', 'in_progress', 'resolved', 'closed'];
+    }
+
+    function isValidTicketMessage(data) {
+      return data.senderId is string && data.senderId.size() >= 1 && data.senderId.size() <= 128 &&
+        data.senderRole in ['user', 'admin'] &&
+        data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 100 &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 2000;
+    }
+
+    function isValidActivityLog(data) {
+      return data.adminId is string && data.adminId.size() >= 1 && data.adminId.size() <= 128 &&
+        data.adminEmail is string && data.adminEmail.size() >= 3 && data.adminEmail.size() <= 200 &&
+        data.action is string && data.action.size() >= 1 && data.action.size() <= 120 &&
+        data.targetType is string && data.targetType.size() >= 1 && data.targetType.size() <= 80 &&
+        isOptionalString(data, 'targetId', 128) &&
+        isOptionalString(data, 'details', 600);
+    }
+
+    function isValidFaq(data) {
+      return data.questionAr is string && data.questionAr.size() >= 3 && data.questionAr.size() <= 300 &&
+        data.questionEn is string && data.questionEn.size() >= 3 && data.questionEn.size() <= 300 &&
+        data.answerAr is string && data.answerAr.size() >= 3 && data.answerAr.size() <= 1500 &&
+        data.answerEn is string && data.answerEn.size() >= 3 && data.answerEn.size() <= 1500 &&
+        isOptionalString(data, 'category', 60) &&
+        data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 1000 &&
+        data.published is bool;
+    }
+
+    function isValidAiUsageLog(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.feature is string && data.feature.size() >= 1 && data.feature.size() <= 60 &&
+        data.model is string && data.model.size() >= 1 && data.model.size() <= 80 &&
+        data.success is bool;
+    }
+
+    function isValidAppSetting(data) {
+      return isOptionalString(data, 'appName', 80) &&
+        isOptionalString(data, 'taglineAr', 180) &&
+        isOptionalString(data, 'taglineEn', 180) &&
+        (!('defaultLang' in data) || data.defaultLang in ['ar', 'en']) &&
+        isOptionalString(data, 'bannerAr', 300) &&
+        isOptionalString(data, 'bannerEn', 300) &&
+        isOptionalBool(data, 'bannerEnabled') &&
+        isOptionalBool(data, 'announcementEnabled') &&
+        isOptionalBool(data, 'maintenanceMode') &&
+        isOptionalString(data, 'heroNoteAr', 400) &&
+        isOptionalString(data, 'heroNoteEn', 400) &&
+        isOptionalString(data, 'aiModel', 80) &&
+        isOptionalNumber(data, 'aiDailyLimit', 1, 1000) &&
+        isOptionalString(data, 'aiInstruction', 1500);
+    }
+
+    // --- 1. Users ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isOwner(userId) && isValidUserProfile(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().accountStatus == 'active' &&
+        incoming().subscriptionPlan == 'free' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        incoming().keys().hasAll(['uid', 'displayName', 'email', 'language', 'theme', 'accountStatus', 'subscriptionPlan', 'createdAt', 'updatedAt']);
+      allow update: if isValidId(userId) && isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          (isOwner(userId) &&
+            incoming().accountStatus == existing().accountStatus &&
+            incoming().subscriptionPlan == existing().subscriptionPlan
+          ) ||
+          (isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['accountStatus', 'subscriptionPlan', 'displayName', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(userId) && (isOwner(userId) || isPrimaryAdmin());
+    }
+
+    // --- 2. Admins ---
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(adminId) && isPrimaryAdmin() && isValidAdminRecord(incoming()) &&
+        incoming().uid == adminId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(adminId) && isPrimaryAdmin() && isValidAdminRecord(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(adminId) && isPrimaryAdmin() && existing().isPrimary == false;
+    }
+
+    // --- 3. Public Reviews (EVERYONE can read published reviews!) ---
+    match /reviews/{reviewId} {
+      allow get: if isValidId(reviewId) && (existing().published == true || isAdmin());
+      allow list: if resource.data.published == true || isAdmin();
+      allow create: if isValidId(reviewId) && isVerified() && isValidReview(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().published == true &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(reviewId) && isAdmin() && isValidReview(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['published', 'updatedAt']);
+      allow delete: if isValidId(reviewId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // --- 4. Private Issues / Problems (ADMIN sees ALL; user sees ONLY their own) ---
+    match /issues/{issueId} {
+      allow get: if isValidId(issueId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(issueId) && isVerified() && isValidIssue(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'open' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(issueId) && isAdmin() && isValidIssue(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'updatedAt']);
+      allow delete: if isValidId(issueId) && isAdmin();
+    }
+
+    // --- 5. AI Corrections (Admin reviews before changing DB) ---
+    match /corrections/{correctionId} {
+      allow get: if isValidId(correctionId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(correctionId) && isVerified() && isValidCorrection(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'pending' &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(correctionId) && isAdmin() && isValidCorrection(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isValidId(correctionId) && isAdmin();
+    }
+
+    // --- 6. Community Posts ---
+    match /community_posts/{postId} {
+      allow get: if isValidId(postId) && (existing().published == true || isAdmin());
+      allow list: if resource.data.published == true || isAdmin();
+      allow create: if isValidId(postId) && isVerified() && isValidCommunityPost(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().likesCount == 0 &&
+        incoming().published == true &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(postId) && isVerified() && (
+        (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['published'])) ||
+        (incoming().diff(existing()).affectedKeys().hasOnly(['likesCount']) &&
+          incoming().likesCount is number &&
+          incoming().likesCount >= 0 &&
+          (incoming().likesCount == existing().likesCount + 1 || incoming().likesCount == existing().likesCount - 1))
+      );
+      allow delete: if isValidId(postId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // --- 7. Food Categories & Food Items ---
+    match /food_categories/{categoryId} {
+      allow get: if isValidId(categoryId);
+      allow list: if true;
+      allow create, update: if isValidId(categoryId) && isAdmin() && isValidFoodCategory(incoming());
+      allow delete: if isValidId(categoryId) && isAdmin();
+    }
+
+    match /food_items/{foodId} {
+      allow get: if isValidId(foodId) && (existing().published == true || isAdmin());
+      allow list: if resource.data.published == true || isAdmin();
+      allow create, update: if isValidId(foodId) && isAdmin() && isValidFoodItem(incoming());
+      allow delete: if isValidId(foodId) && isAdmin();
+    }
+
+    // --- 8. Meals & Scan History ---
+    match /meals/{mealId} {
+      allow get: if isValidId(mealId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(mealId) && isVerified() && isValidMeal(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(mealId) && isVerified() && isValidMeal(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (existing().userId == request.auth.uid || isAdmin());
+      allow delete: if isValidId(mealId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    match /scan_history/{scanId} {
+      allow get: if isValidId(scanId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(scanId) && isVerified() && isValidScanHistory(incoming()) &&
+        incoming().userId == request.auth.uid && incoming().createdAt == request.time;
+      allow delete: if isValidId(scanId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // --- 9. Favorites ---
+    match /favorites/{favoriteId} {
+      allow get: if isValidId(favoriteId) && isSignedIn() && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isValidId(favoriteId) && isVerified() && isValidFavorite(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(favoriteId) && isSignedIn() && existing().userId == request.auth.uid;
+    }
+
+    // --- 10. Recipes (Admin + User private recipes) ---
+    match /recipes/{recipeId} {
+      allow get: if isValidId(recipeId) && (existing().published == true || isAdmin());
+      allow list: if resource.data.published == true || isAdmin();
+      allow create, update: if isValidId(recipeId) && isAdmin() && isValidRecipe(incoming());
+      allow delete: if isValidId(recipeId) && isAdmin();
+    }
+
+    match /user_recipes/{recipeId} {
+      allow get: if isValidId(recipeId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isValidId(recipeId) && isVerified() && isValidUserRecipe(incoming()) &&
+        incoming().userId == request.auth.uid && incoming().createdAt == request.time;
+      allow update: if isValidId(recipeId) && isVerified() && isValidUserRecipe(incoming()) &&
+        existing().userId == request.auth.uid && incoming().userId == existing().userId;
+      allow delete: if isValidId(recipeId) && isSignedIn() && existing().userId == request.auth.uid;
+    }
+
+    // --- 11. Notifications ---
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && isSignedIn() && (existing().userId == request.auth.uid || existing().userId == 'all' || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.userId == 'all' || isAdmin());
+      allow create: if isValidId(notificationId) && isAdmin() && isValidNotification(incoming()) && incoming().createdAt == request.time;
+      allow update: if isValidId(notificationId) && isValidNotification(incoming()) && (
+        (isSignedIn() && existing().userId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['read'])) ||
+        isAdmin()
+      );
+      allow delete: if isValidId(notificationId) && ((isSignedIn() && existing().userId == request.auth.uid) || isAdmin());
+    }
+
+    // --- 12. Support Tickets ---
+    match /support_tickets/{ticketId} {
+      allow get: if isValidId(ticketId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(ticketId) && isVerified() && isValidTicket(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'open' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(ticketId) && isAdmin() && isValidTicket(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isValidId(ticketId) && isAdmin();
+
+      match /messages/{messageId} {
+        allow get: if isValidId(ticketId) && isValidId(messageId) && isSignedIn() && (
+          get(/databases/$(database)/documents/support_tickets/$(ticketId)).data.userId == request.auth.uid || isAdmin()
+        );
+        allow list: if isSignedIn() && (
+          get(/databases/$(database)/documents/support_tickets/$(ticketId)).data.userId == request.auth.uid || isAdmin()
+        );
+        allow create: if isValidId(ticketId) && isValidId(messageId) && isVerified() && isValidTicketMessage(incoming()) &&
+          incoming().senderId == request.auth.uid &&
+          incoming().createdAt == request.time && (
+            (isAdmin() && incoming().senderRole == 'admin') ||
+            (incoming().senderRole == 'user' && get(/databases/$(database)/documents/support_tickets/$(ticketId)).data.userId == request.auth.uid)
+          );
+        allow update, delete: if false;
+      }
+    }
+
+    // --- 13. Activity Logs, App Settings, FAQs, AI Usage Logs ---
+    match /activity_logs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(logId) && isAdmin() && isValidActivityLog(incoming()) &&
+        incoming().adminId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /app_settings/{settingId} {
+      allow get: if isValidId(settingId) && (settingId == 'public' || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isValidId(settingId) && isAdmin() && isValidAppSetting(incoming()) && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /faqs/{faqId} {
+      allow get: if isValidId(faqId) && (existing().published == true || isAdmin());
+      allow list: if resource.data.published == true || isAdmin();
+      allow create, update: if isValidId(faqId) && isAdmin() && isValidFaq(incoming());
+      allow delete: if isValidId(faqId) && isAdmin();
+    }
+
+    match /ai_usage_logs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(logId) && isSignedIn() && isValidAiUsageLog(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}
